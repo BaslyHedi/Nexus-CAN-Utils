@@ -56,6 +56,15 @@ class Validation(unittest.TestCase):
         self.rejects('0 to 6143', lambda m: m['messages']['test_state'].update(id=7000))
         self.rejects('already used by', lambda m: m['messages']['test_state'].update(id=1000))
 
+    def test_names_services_and_status_codes(self):
+        self.rejects('wrong form', lambda m: m['nodes']['rt'].update(name='Nexus RT'))
+        self.rejects('used twice', lambda m: m['nodes']['rt'].update(name='nexus.linux'))
+        self.rejects('not a node', lambda m: m['services']['file_read'].update(server=['pi5']))
+        self.rejects('list of nodes', lambda m: m['services']['file_read'].update(client='rt'))
+        self.rejects('already used by idle', lambda m: m['status_codes']['crc_error'].update(code=0))
+        self.rejects('0 to 255', lambda m: m['status_codes']['crc_error'].update(code=256))
+        self.rejects('must be 0', lambda m: m['status_codes']['idle'].update(code=9))
+
     def test_key_written_twice(self):
         with self.assertRaisesRegex(generate.MatrixError, 'written twice'):
             generate.load('version: 0.1.0\nversion: 0.2.0\n')

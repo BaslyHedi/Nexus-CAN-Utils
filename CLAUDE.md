@@ -16,7 +16,7 @@ Produces tagged releases that every other repository pins. Phase 1 scope is flas
 - `matrix/nexus.yaml` is the only place where a value of the matrix is written (SW-14). Never edit `docs/can-matrix.md` or the header by hand.
 - After a change, run `python3 generator/generate.py --write` and `python3 -m unittest discover -s generator/tests`.
 - The nodes are the RT-Node, the Linux-Node and the Tester, defined in `requirements/glossary.md` of Nexus-Platform. This repository gives their node IDs.
-- The Cyphal code of the flashing client is written once, for Linux, and runs on the PC now and on the Linux-Node later: nothing in it may depend on the PC.
+- The Cyphal code of the flashing client is written once, for Linux, and runs on the PC now and on the FRDM later, as the node Linux-Flasher: nothing in it may depend on the PC. Its Cyphal part is a library from the start, so that it can move into another Linux program.
 - A released version never changes: raise `version` with each change after its tag.
 
 ## Requirements

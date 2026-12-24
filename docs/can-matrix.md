@@ -18,11 +18,12 @@ Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 
 ## Nodes
 
-| Node ID | Node | CAN clock | Prescaler | CAN ID of its heartbeat | Description |
-|---|---|---|---|---|---|
-| 10 | RT-Node | 24 MHz | 3 | `107D550A` | Real-time control, the STM32: bootloader, FBL-Updater and application, one at a time |
-| 20 | Linux-Node | 40 MHz | 5 | `107D5514` | High-level compute, the FRDM-IMX91S: drives the RT-Node, and flashes it later |
-| 126 | Tester | - | - | `107D557E` | PC on the diagnostic port: flashing client or diagnostic tool, one at a time |
+| Node ID | Node | Name in the node info | CAN clock | Prescaler | CAN ID of its heartbeat | Description |
+|---|---|---|---|---|---|---|
+| 10 | RT-Node | `nexus.rt` | 24 MHz | 3 | `107D550A` | Real-time control, the STM32: bootloader, FBL-Updater and application, one at a time |
+| 20 | Linux-Node | `nexus.linux` | 40 MHz | 5 | `107D5514` | High-level compute, the FRDM-IMX91S: drives the RT-Node |
+| 21 | Linux-Flasher | `nexus.linux-flasher` | 40 MHz | 5 | `107D5515` | The flashing client once it runs on the FRDM-IMX91S, beside the Linux-Node |
+| 126 | Tester | `nexus.tester` | - | - | `107D557E` | PC on the diagnostic port: flashing client or diagnostic tool, one at a time |
 
 ## Subjects
 
@@ -32,14 +33,14 @@ Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 
 ## Services
 
-| Service ID | Name | Type | Description |
-|---|---|---|---|
-| 384 | `register_access` | `uavcan.register.Access.1.0` | Read a version register |
-| 385 | `register_list` | `uavcan.register.List.1.0` | List the registers of a node |
-| 405 | `file_get_info` | `uavcan.file.GetInfo.0.2` | Size of the image, asked by the RT-Node |
-| 408 | `file_read` | `uavcan.file.Read.1.1` | One block of the image, asked by the RT-Node |
-| 430 | `node_get_info` | `uavcan.node.GetInfo.1.0` | Name and version of a node |
-| 435 | `execute_command` | `uavcan.node.ExecuteCommand.1.3` | Software-update request |
+| Service ID | Name | Type | Client, asks | Server, answers | Description |
+|---|---|---|---|---|---|
+| 384 | `register_access` | `uavcan.register.Access.1.0` | Tester, Linux-Flasher | RT-Node | Read a version register |
+| 385 | `register_list` | `uavcan.register.List.1.0` | Tester | RT-Node | List the registers of a node |
+| 405 | `file_get_info` | `uavcan.file.GetInfo.0.2` | RT-Node | Tester, Linux-Flasher | Size of the image |
+| 408 | `file_read` | `uavcan.file.Read.1.1` | RT-Node | Tester, Linux-Flasher | One block of the image |
+| 430 | `node_get_info` | `uavcan.node.GetInfo.1.0` | Tester | RT-Node, Linux-Node, Linux-Flasher, Tester | Name and version of a node |
+| 435 | `execute_command` | `uavcan.node.ExecuteCommand.1.3` | Tester, Linux-Flasher | RT-Node | Software-update request |
 
 ## Messages between the RT-Node and the Linux-Node
 
@@ -58,3 +59,18 @@ Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 |---|---|
 | `nexus.version.bootloader` | Version string of the bootloader |
 | `nexus.version.application` | Version string of the application |
+
+## Status codes of the bootloader, in its heartbeat
+
+| Code | Name | Failure | Description |
+|---|---|---|---|
+| 0 | `idle` | - | Nothing to report |
+| 1 | `erasing` | - | Erasing the application region |
+| 2 | `receiving` | - | Receiving and programming the image |
+| 3 | `checking` | - | Checking the CRC of the programmed image |
+| 16 | `crc_error` | yes | The CRC of the programmed image is wrong |
+| 17 | `image_too_large` | yes | The image does not fit the application region, nothing was erased |
+| 18 | `transfer_timeout` | yes | The file server stopped answering |
+| 19 | `flash_error` | yes | An erase or a write of the flash failed |
+| 20 | `file_error` | yes | The file server answered with an error or an empty file |
+| 21 | `size_mismatch` | yes | The length received is not the size announced |

@@ -187,3 +187,23 @@ They cover the flashing sequence, from the Cyphal standard: [flashing-sequence.m
 - Design: docs/flashing-sequence.md
 - Verification: Test tests
 - Decisions: SW-08, SW-11
+
+### CAN-SWR-018
+
+**Statement.** When the heartbeat of the node holds a failure status code of the CAN matrix during a download, the flashing client shall end the download as failed with the name of the status code.
+
+- Derived-from: Nexus-Physical-02-05-R003
+- Allocated-to: -
+- Design: docs/flashing-sequence.md
+- Verification: Test tests, T1.1
+- Decisions: SW-16
+
+### CAN-SWR-019
+
+**Statement.** When asked for the node info, the flashing client shall report the node name that the CAN matrix gives to the node ID in use.
+
+- Derived-from: Nexus-Physical-02-05-R006
+- Allocated-to: -
+- Design: docs/can-matrix.md
+- Verification: Test tests, T1.1
+- Decisions: SW-14

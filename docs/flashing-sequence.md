@@ -47,6 +47,7 @@ flashing client                                   RT-Node
 |---|---|
 | **Nothing reports that the update succeeded.** The last block only says that the file was read | The client waits for the node to leave SOFTWARE_UPDATE, then compares its application version register (SW-13) with the version record of the image |
 | Node IDs | Fixed in the [CAN matrix](can-matrix.md) (SW-14). The operator gives the client its ID from there |
+| **Nothing says why an update failed.** The mode stays SOFTWARE_UPDATE | The bootloader gives the state and the reason in the vendor-specific status code of its heartbeat (SW-16), with the codes of the [CAN matrix](can-matrix.md) |
 | No response time-out | 1 s for the software-update request. To confirm on the bench |
 | No time-out for a node that stops reading | 10 s without progress. To confirm on the bench |
 | Which files are served | The image of the running download and no other, under its file name. No path can leave a folder, and a Linux file name always fits the 255 bytes of a path |

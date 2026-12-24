@@ -16,11 +16,13 @@ heartbeat:
   offline_timeout_ms: 3000  # fixed by the Cyphal standard
 
 # tool: true marks a diagnostic tool, which takes one of the IDs 126 and 127 that the standard reserves.
+# name: what the node reports in its node info, at most 50 of a-z 0-9 . - _
 # can_clock: the clock of the CAN controller in Hz, for a node whose bit timing is set from this matrix.
 nodes:
-  rt:     {id: 10, alias: RT-Node, can_clock: 24000000, description: "Real-time control, the STM32: bootloader, FBL-Updater and application, one at a time"}
-  linux:  {id: 20, alias: Linux-Node, can_clock: 40000000, description: "High-level compute, the FRDM-IMX91S: drives the RT-Node, and flashes it later"}
-  tester: {id: 126, alias: Tester, tool: true, description: "PC on the diagnostic port: flashing client or diagnostic tool, one at a time"}
+  rt:            {id: 10, alias: RT-Node, name: nexus.rt, can_clock: 24000000, description: "Real-time control, the STM32: bootloader, FBL-Updater and application, one at a time"}
+  linux:         {id: 20, alias: Linux-Node, name: nexus.linux, can_clock: 40000000, description: "High-level compute, the FRDM-IMX91S: drives the RT-Node"}
+  linux_flasher: {id: 21, alias: Linux-Flasher, name: nexus.linux-flasher, can_clock: 40000000, description: "The flashing client once it runs on the FRDM-IMX91S, beside the Linux-Node"}
+  tester:        {id: 126, alias: Tester, name: nexus.tester, tool: true, description: "PC on the diagnostic port: flashing client or diagnostic tool, one at a time"}
 
 # Identifiers and type versions of the Cyphal Specification v1.0, revision 2025-05-16.
 subjects:
@@ -37,15 +39,30 @@ messages:
   test_speed_echo:        {id: 1101, type: uavcan.si.unit.velocity.Scalar.1.0, from: rt, to: linux, period_ms: 100, description: "The speed last received, in m/s"}
   test_steering_echo:     {id: 1102, type: uavcan.si.unit.angle.Scalar.1.0, from: rt, to: linux, period_ms: 100, description: "The steering angle last received, in rad"}
 
+# server: the nodes that answer. client: the nodes that ask. The roles swap in an update: the RT-Node asks for the file.
 services:
-  register_access: {id: 384, type: uavcan.register.Access.1.0, description: "Read a version register"}
-  register_list:   {id: 385, type: uavcan.register.List.1.0, description: "List the registers of a node"}
-  file_get_info:   {id: 405, type: uavcan.file.GetInfo.0.2, description: "Size of the image, asked by the RT-Node"}
-  file_read:       {id: 408, type: uavcan.file.Read.1.1, description: "One block of the image, asked by the RT-Node"}
-  node_get_info:   {id: 430, type: uavcan.node.GetInfo.1.0, description: "Name and version of a node"}
-  execute_command: {id: 435, type: uavcan.node.ExecuteCommand.1.3, description: "Software-update request"}
+  register_access: {id: 384, type: uavcan.register.Access.1.0, server: [rt], client: [tester, linux_flasher], description: "Read a version register"}
+  register_list:   {id: 385, type: uavcan.register.List.1.0, server: [rt], client: [tester], description: "List the registers of a node"}
+  file_get_info:   {id: 405, type: uavcan.file.GetInfo.0.2, server: [tester, linux_flasher], client: [rt], description: "Size of the image"}
+  file_read:       {id: 408, type: uavcan.file.Read.1.1, server: [tester, linux_flasher], client: [rt], description: "One block of the image"}
+  node_get_info:   {id: 430, type: uavcan.node.GetInfo.1.0, server: [rt, linux, linux_flasher, tester], client: [tester], description: "Name and version of a node"}
+  execute_command: {id: 435, type: uavcan.node.ExecuteCommand.1.3, server: [rt], client: [tester, linux_flasher], description: "Software-update request"}
 
 # The version registers of the RT-Node (SW-13).
 registers:
   version_bootloader:  {name: nexus.version.bootloader, description: "Version string of the bootloader"}
   version_application: {name: nexus.version.application, description: "Version string of the application"}
+
+# The vendor-specific status code in the heartbeat of the bootloader (SW-16). From 16 on, the update has failed.
+# A failure stays until the next software-update request. Each other program sends 0.
+status_codes:
+  idle:             {code: 0, description: "Nothing to report"}
+  erasing:          {code: 1, description: "Erasing the application region"}
+  receiving:        {code: 2, description: "Receiving and programming the image"}
+  checking:         {code: 3, description: "Checking the CRC of the programmed image"}
+  crc_error:        {code: 16, description: "The CRC of the programmed image is wrong"}
+  image_too_large:  {code: 17, description: "The image does not fit the application region, nothing was erased"}
+  transfer_timeout: {code: 18, description: "The file server stopped answering"}
+  flash_error:      {code: 19, description: "An erase or a write of the flash failed"}
+  file_error:       {code: 20, description: "The file server answered with an error or an empty file"}
+  size_mismatch:    {code: 21, description: "The length received is not the size announced"}

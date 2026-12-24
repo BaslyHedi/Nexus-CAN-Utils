@@ -24,6 +24,8 @@ SUBJECT_ID_MAX = 8191    # 13 bits
 SERVICE_ID_MAX = 511     # 9 bits
 UNREGULATED_SUBJECT_MAX = 6143
 PRIORITY_MAX = 7
+STATUS_CODE_MAX = 255
+FIRST_FAILURE = 16        # a status code from here on is a failure
 TOOL_IDS = (126, 127)    # reserved for diagnostic tools
 HEARTBEAT_PERIOD_MAX_MS = 1000
 HEARTBEAT_OFFLINE_MS = 3000
@@ -32,6 +34,7 @@ KEY = re.compile(r'[a-z][a-z0-9_]*')
 VERSION = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
 TYPE = re.compile(r'[A-Za-z_]\w*(\.[A-Za-z_]\w*)+\.\d+\.\d+')
 ALIAS = re.compile(r'[A-Za-z][A-Za-z0-9-]*')
+NODE_NAME = re.compile(r'[a-z0-9._-]{1,50}')
 REGISTER = re.compile(r'[a-z][a-z0-9_]*(\.[a-z0-9_]+)+')
 
 
@@ -89,7 +92,7 @@ def _entries(section, entries, required, unique, optional=()):
 
 
 def validate(m):
-    _fields('matrix', m, ('version', 'bus', 'heartbeat', 'nodes', 'subjects', 'messages', 'services', 'registers'))
+    _fields('matrix', m, ('version', 'bus', 'heartbeat', 'nodes', 'subjects', 'messages', 'services', 'registers', 'status_codes'))
     _text('version', m['version'], VERSION)
 
     _fields('bus', m['bus'], ('protocol', 'bitrate', 'priority', 'timing'))
@@ -110,10 +113,14 @@ def validate(m):
     _integer('heartbeat.offline_timeout_ms', m['heartbeat']['offline_timeout_ms'],
              HEARTBEAT_OFFLINE_MS, HEARTBEAT_OFFLINE_MS)
 
-    _entries('nodes', m['nodes'], ('id', 'alias', 'description'), 'id', ('tool', 'can_clock'))
+    _entries('nodes', m['nodes'], ('id', 'alias', 'name', 'description'), 'id', ('tool', 'can_clock'))
+    names = [node['name'] for node in m['nodes'].values()]
     for key, node in m['nodes'].items():
         _integer(f'nodes.{key}.id', node['id'], 0, NODE_ID_MAX)
         _text(f'nodes.{key}.alias', node['alias'], ALIAS)
+        _text(f'nodes.{key}.name', node['name'], NODE_NAME)
+        if names.count(node['name']) > 1:
+            raise MatrixError(f'nodes.{key}.name: "{node["name"]}" is used twice')
         if 'can_clock' in node:
             _integer(f'nodes.{key}.can_clock', node['can_clock'], 1, 200_000_000)
             if node['can_clock'] % (m['bus']['bitrate'] * quanta(m)):
@@ -125,10 +132,18 @@ def validate(m):
             raise MatrixError(f'nodes.{key}: the IDs 126 and 127 are for diagnostic tools, and only for them')
 
     for section, high in (('subjects', SUBJECT_ID_MAX), ('services', SERVICE_ID_MAX)):
-        _entries(section, m[section], ('id', 'type', 'description'), 'id')
+        ends = ('server', 'client') if section == 'services' else ()
+        _entries(section, m[section], ('id', 'type', *ends, 'description'), 'id')
         for key, port in m[section].items():
             _integer(f'{section}.{key}.id', port['id'], 0, high)
             _text(f'{section}.{key}.type', port['type'], TYPE)
+            for end in ends:
+                where = f'{section}.{key}.{end}'
+                if not isinstance(port[end], list) or not port[end]:
+                    raise MatrixError(f'{where}: expected a list of nodes')
+                for node in port[end]:
+                    if node not in m['nodes']:
+                        raise MatrixError(f'{where}: "{node}" is not a node')
 
     if 'heartbeat' not in m['subjects']:
         raise MatrixError('subjects: missing heartbeat')
@@ -150,6 +165,13 @@ def validate(m):
     _entries('registers', m['registers'], ('name', 'description'), 'name')
     for key, register in m['registers'].items():
         _text(f'registers.{key}.name', register['name'], REGISTER)
+
+
+    _entries('status_codes', m['status_codes'], ('code', 'description'), 'code')
+    for key, status in m['status_codes'].items():
+        _integer(f'status_codes.{key}.code', status['code'], 0, STATUS_CODE_MAX)
+    if m['status_codes'].get('idle', {}).get('code') != 0:
+        raise MatrixError('status_codes.idle: must be 0, the code of a node with nothing to report')
 
 
 def quanta(m):
@@ -202,6 +224,7 @@ def header(m):
         ('Heartbeat', [('HEARTBEAT_PERIOD_MS', f'{m["heartbeat"]["period_ms"]}U'),
                        ('HEARTBEAT_OFFLINE_TIMEOUT_MS', f'{m["heartbeat"]["offline_timeout_ms"]}U')]),
         ('Node IDs', [(f'NODE_{k.upper()}', f'{v["id"]}U') for k, v in m['nodes'].items()]),
+        ('Node names, for the node info', [(f'NODE_NAME_{k.upper()}', f'"{v["name"]}"') for k, v in m['nodes'].items()]),
         ('Subject IDs', [(f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['subjects'].items()]),
         ('Subject IDs of the messages between the RT-Node and the Linux-Node', [
             (f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['messages'].items()]),
@@ -209,6 +232,9 @@ def header(m):
             (f'PERIOD_{k.upper()}_MS', f'{v["period_ms"]}U') for k, v in m['messages'].items()]),
         ('Service IDs', [(f'SERVICE_{k.upper()}', f'{v["id"]}U') for k, v in m['services'].items()]),
         ('Register names', [(f'REGISTER_{k.upper()}', f'"{v["name"]}"') for k, v in m['registers'].items()]),
+        ('Status codes in the heartbeat of the bootloader. A code from FIRST_FAILURE on means that the update failed.', [
+            *((f'STATUS_{k.upper()}', f'{v["code"]}U') for k, v in m['status_codes'].items()),
+            ('STATUS_FIRST_FAILURE', f'{FIRST_FAILURE}U')]),
     ]
     lines = ['/* The NEXUS CAN matrix. Generated from matrix/nexus.yaml in Nexus-CAN-Utils: do not edit. */',
              '#ifndef NEXUS_CAN_MATRIX_H', '#define NEXUS_CAN_MATRIX_H', '']
@@ -240,15 +266,17 @@ def table(m):
         ('Priority of a message', str(m['bus']['priority'])),
         ('Heartbeat period', f'{m["heartbeat"]["period_ms"]} ms'),
         ('Node offline after', f'{m["heartbeat"]["offline_timeout_ms"]} ms without a heartbeat')])
-    lines += rows('Nodes', ('Node ID', 'Node', 'CAN clock', 'Prescaler', 'CAN ID of its heartbeat', 'Description'),
-                  [(str(v['id']), v['alias'],
+    lines += rows('Nodes', ('Node ID', 'Node', 'Name in the node info', 'CAN clock', 'Prescaler', 'CAN ID of its heartbeat', 'Description'),
+                  [(str(v['id']), v['alias'], f'`{v["name"]}`',
                     f'{v["can_clock"] / 1e6:g} MHz' if 'can_clock' in v else '-',
                     str(prescaler(m, v)) if 'can_clock' in v else '-',
                     f'`{message_can_id(m, m["subjects"]["heartbeat"]["id"], v["id"]):08X}`', v['description'])
                    for v in m['nodes'].values()])
-    for title, section, column in (('Subjects', 'subjects', 'Subject ID'), ('Services', 'services', 'Service ID')):
-        lines += rows(title, (column, 'Name', 'Type', 'Description'),
-                      [(str(v['id']), f'`{k}`', f'`{v["type"]}`', v['description']) for k, v in m[section].items()])
+    lines += rows('Subjects', ('Subject ID', 'Name', 'Type', 'Description'),
+                  [(str(v['id']), f'`{k}`', f'`{v["type"]}`', v['description']) for k, v in m['subjects'].items()])
+    lines += rows('Services', ('Service ID', 'Name', 'Type', 'Client, asks', 'Server, answers', 'Description'),
+                  [(str(v['id']), f'`{k}`', f'`{v["type"]}`', ', '.join(alias[n] for n in v['client']),
+                    ', '.join(alias[n] for n in v['server']), v['description']) for k, v in m['services'].items()])
     lines += rows('Messages between the RT-Node and the Linux-Node',
                   ('Subject ID', 'CAN ID', 'Name', 'Type', 'From', 'To', 'Period', 'Content'),
                   [(str(v['id']), f'`{message_can_id(m, v["id"], m["nodes"][v["from"]]["id"]):08X}`', f'`{k}`',
@@ -256,6 +284,9 @@ def table(m):
                    for k, v in m['messages'].items()])
     lines += rows('Registers', ('Register', 'Description'),
                   [(f'`{v["name"]}`', v['description']) for v in m['registers'].values()])
+    lines += rows('Status codes of the bootloader, in its heartbeat', ('Code', 'Name', 'Failure', 'Description'),
+                  [(str(v['code']), f'`{k}`', 'yes' if v['code'] >= FIRST_FAILURE else '-', v['description'])
+                   for k, v in m['status_codes'].items()])
     return '\n'.join(lines)
 
 
