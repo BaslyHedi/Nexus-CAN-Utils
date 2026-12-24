@@ -5,7 +5,13 @@ The NEXUS CAN matrix (Cyphal identifiers and data types), its code generators, a
 Part of NEXUS. The definition, decisions and phase plan live in
 [Nexus-Platform](https://github.com/BaslyHedi/Nexus-Platform); this repository cites decision IDs (`HW-nn`, `SW-nn`) from there and never restates them.
 
-**Status:** created 2026-10-11, empty on purpose. Phase 1 of the plan is in `system/phases.md` in Nexus-Platform.
+**Status:** no code and no matrix yet. Phase 1 of the plan is in `system/phases.md` in Nexus-Platform.
+
+## What it implements
+
+- Software element: the flashing client (Nexus-Physical-02-05). The software requirements derived from its requirements are in [`docs/requirements.md`](docs/requirements.md).
+- Interface definition: the CAN matrix, which is not a software element. The bus requirement that cites it is Nexus-Physical-04-R006.
+- Decisions: SW-01 (OpenCyphal), not implemented yet.
 
 ## Licence
 
