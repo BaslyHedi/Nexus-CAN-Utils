@@ -2,6 +2,17 @@
 
 Why the bit in [`matrix/nexus.yaml`](../matrix/nexus.yaml) looks the way it does. The values are in [can-matrix.md](can-matrix.md).
 
+## The controllers and their pins
+
+| Node | Controller | Transmit | Receive | Transceiver |
+|---|---|---|---|---|
+| RT-Node | FDCAN2 | PB13 | PB12 | SN65HVD230 module (HW-22) |
+| Linux-Node, Linux-Flasher | CAN1, `flexcan1` in the device tree | GPIO_IO28 | GPIO_IO29 | TJA1051T/3 on the board (U11), CAN_H and CAN_L on J7 pins 8 and 10 |
+
+The standby pin of the TJA1051T/3 is on GPIO1_IO10 (pad `PDM_BIT_STREAM1`); Linux drives it through the regulator `can-stby`. CAN2
+of the i.MX 91 is not wired to the transceiver and not enabled, so CAN1 should be `can0`. Sources: the netlist of the FRDM-IMX91S
+schematic SCH-95020 rev B, and `imx91-11x11-frdm-s.dts` of the NXP kernel.
+
 ## The clocks
 
 | Node | CAN clock | Prescaler for a quantum of 125 ns | Oscillator | Source |
@@ -44,5 +55,6 @@ With `bitrate 500000` alone, Linux finds the same bit rate and sample point, but
 ## To confirm on the bench
 
 - That the adapter of the Tester accepts a quantum of 125 ns.
-- That `ip -details link show can0` shows a clock of 40 MHz on the Linux-Node.
+- That `ip -details link show can0` shows a clock of 40 MHz on the Linux-Node, and that `readlink -f /sys/class/net/can0/device`
+  contains `443a0000`, the address of CAN1.
 - Ten minutes of traffic without an error frame (T2.3).
