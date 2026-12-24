@@ -203,7 +203,7 @@ def header(m):
                        ('HEARTBEAT_OFFLINE_TIMEOUT_MS', f'{m["heartbeat"]["offline_timeout_ms"]}U')]),
         ('Node IDs', [(f'NODE_{k.upper()}', f'{v["id"]}U') for k, v in m['nodes'].items()]),
         ('Subject IDs', [(f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['subjects'].items()]),
-        ('Subject IDs of the messages between the ECUs', [
+        ('Subject IDs of the messages between the RT-Node and the Linux-Node', [
             (f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['messages'].items()]),
         ('Periods of these messages', [
             (f'PERIOD_{k.upper()}_MS', f'{v["period_ms"]}U') for k, v in m['messages'].items()]),
@@ -249,7 +249,7 @@ def table(m):
     for title, section, column in (('Subjects', 'subjects', 'Subject ID'), ('Services', 'services', 'Service ID')):
         lines += rows(title, (column, 'Name', 'Type', 'Description'),
                       [(str(v['id']), f'`{k}`', f'`{v["type"]}`', v['description']) for k, v in m[section].items()])
-    lines += rows('Messages between the ECUs',
+    lines += rows('Messages between the RT-Node and the Linux-Node',
                   ('Subject ID', 'CAN ID', 'Name', 'Type', 'From', 'To', 'Period', 'Content'),
                   [(str(v['id']), f'`{message_can_id(m, v["id"], m["nodes"][v["from"]]["id"]):08X}`', f'`{k}`',
                     f'`{v["type"]}`', alias[v['from']], alias[v['to']], f'{v["period_ms"]} ms', v['description'])

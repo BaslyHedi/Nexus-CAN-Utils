@@ -8,7 +8,7 @@ points to: `uavcan.node.ExecuteCommand` 1.3, `uavcan.file.Read` 1.1, `uavcan.fil
 and `uavcan.register.Access` 1.0.
 
 ```text
-flashing client                                   RT-ECU
+flashing client                                   RT-Node
       |                                               |
       |-- ExecuteCommand 65533, "app.bin" ----------->|  application or bootloader
       |<- status SUCCESS -----------------------------|

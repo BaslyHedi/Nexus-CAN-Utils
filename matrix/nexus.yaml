@@ -18,34 +18,34 @@ heartbeat:
 # tool: true marks a diagnostic tool, which takes one of the IDs 126 and 127 that the standard reserves.
 # can_clock: the clock of the CAN controller in Hz, for a node whose bit timing is set from this matrix.
 nodes:
-  rt_ecu:    {id: 10, alias: RT-ECU, can_clock: 24000000, description: "Real-time ECU, the STM32: bootloader, FBL-Updater and application, one at a time"}
-  linux_ecu: {id: 20, alias: Linux-ECU, can_clock: 40000000, description: "Linux ECU, the FRDM-IMX91S: drives the RT-ECU, and flashes it later"}
-  tester:    {id: 126, alias: Tester, tool: true, description: "PC on the diagnostic port: flashing client or diagnostic tool, one at a time"}
+  rt:     {id: 10, alias: RT-Node, can_clock: 24000000, description: "Real-time control, the STM32: bootloader, FBL-Updater and application, one at a time"}
+  linux:  {id: 20, alias: Linux-Node, can_clock: 40000000, description: "High-level compute, the FRDM-IMX91S: drives the RT-Node, and flashes it later"}
+  tester: {id: 126, alias: Tester, tool: true, description: "PC on the diagnostic port: flashing client or diagnostic tool, one at a time"}
 
 # Identifiers and type versions of the Cyphal Specification v1.0, revision 2025-05-16.
 subjects:
   heartbeat: {id: 7509, type: uavcan.node.Heartbeat.1.0, description: "Presence, health and mode of a node"}
 
-# Bus test between the two ECUs. The RT-ECU answers each request with one echo and moves nothing.
+# Bus test between the RT-Node and the Linux-Node. The RT-Node answers each request with one echo and moves nothing.
 # The IDs are in the range 0 to 6143, free for the user. The reg.udral types are public but not part of the specification:
 # github.com/OpenCyphal/public_regulated_data_types, commit 86e2f332.
 messages:
-  test_readiness_command: {id: 1000, type: reg.udral.service.common.Readiness.0.1, from: linux_ecu, to: rt_ecu, period_ms: 1000, description: "State asked of the RT-ECU: sleep, standby or engaged"}
-  test_speed_request:     {id: 1001, type: uavcan.si.unit.velocity.Scalar.1.0, from: linux_ecu, to: rt_ecu, period_ms: 100, description: "Vehicle speed in m/s"}
-  test_steering_request:  {id: 1002, type: uavcan.si.unit.angle.Scalar.1.0, from: linux_ecu, to: rt_ecu, period_ms: 100, description: "Steering angle in rad"}
-  test_state:             {id: 1100, type: reg.udral.service.common.Heartbeat.0.1, from: rt_ecu, to: linux_ecu, period_ms: 1000, description: "The readiness last received, and the health of the RT-ECU"}
-  test_speed_echo:        {id: 1101, type: uavcan.si.unit.velocity.Scalar.1.0, from: rt_ecu, to: linux_ecu, period_ms: 100, description: "The speed last received, in m/s"}
-  test_steering_echo:     {id: 1102, type: uavcan.si.unit.angle.Scalar.1.0, from: rt_ecu, to: linux_ecu, period_ms: 100, description: "The steering angle last received, in rad"}
+  test_readiness_command: {id: 1000, type: reg.udral.service.common.Readiness.0.1, from: linux, to: rt, period_ms: 1000, description: "State asked of the RT-Node: sleep, standby or engaged"}
+  test_speed_request:     {id: 1001, type: uavcan.si.unit.velocity.Scalar.1.0, from: linux, to: rt, period_ms: 100, description: "Vehicle speed in m/s"}
+  test_steering_request:  {id: 1002, type: uavcan.si.unit.angle.Scalar.1.0, from: linux, to: rt, period_ms: 100, description: "Steering angle in rad"}
+  test_state:             {id: 1100, type: reg.udral.service.common.Heartbeat.0.1, from: rt, to: linux, period_ms: 1000, description: "The readiness last received, and the health of the RT-Node"}
+  test_speed_echo:        {id: 1101, type: uavcan.si.unit.velocity.Scalar.1.0, from: rt, to: linux, period_ms: 100, description: "The speed last received, in m/s"}
+  test_steering_echo:     {id: 1102, type: uavcan.si.unit.angle.Scalar.1.0, from: rt, to: linux, period_ms: 100, description: "The steering angle last received, in rad"}
 
 services:
   register_access: {id: 384, type: uavcan.register.Access.1.0, description: "Read a version register"}
   register_list:   {id: 385, type: uavcan.register.List.1.0, description: "List the registers of a node"}
-  file_get_info:   {id: 405, type: uavcan.file.GetInfo.0.2, description: "Size of the image, asked by the RT-ECU"}
-  file_read:       {id: 408, type: uavcan.file.Read.1.1, description: "One block of the image, asked by the RT-ECU"}
+  file_get_info:   {id: 405, type: uavcan.file.GetInfo.0.2, description: "Size of the image, asked by the RT-Node"}
+  file_read:       {id: 408, type: uavcan.file.Read.1.1, description: "One block of the image, asked by the RT-Node"}
   node_get_info:   {id: 430, type: uavcan.node.GetInfo.1.0, description: "Name and version of a node"}
   execute_command: {id: 435, type: uavcan.node.ExecuteCommand.1.3, description: "Software-update request"}
 
-# The version registers of the RT-ECU (SW-13).
+# The version registers of the RT-Node (SW-13).
 registers:
   version_bootloader:  {name: nexus.version.bootloader, description: "Version string of the bootloader"}
   version_application: {name: nexus.version.application, description: "Version string of the application"}
