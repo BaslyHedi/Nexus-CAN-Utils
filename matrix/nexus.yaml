@@ -26,7 +26,7 @@ nodes:
 subjects:
   heartbeat: {id: 7509, type: uavcan.node.Heartbeat.1.0, description: "Presence, health and mode of a node"}
 
-# Bus test between the two ECUs. The RT-ECU sends back what it received and moves nothing.
+# Bus test between the two ECUs. The RT-ECU answers each request with one echo and moves nothing.
 # The IDs are in the range 0 to 6143, free for the user. The reg.udral types are public but not part of the specification:
 # github.com/OpenCyphal/public_regulated_data_types, commit 86e2f332.
 messages:
