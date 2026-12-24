@@ -20,7 +20,7 @@ so no element requirement exists to derive from.
 
 ## Decisions implemented
 
-None yet, there is no code. SW-01 (OpenCyphal) governs the flashing client and the flashing identifiers; SW-08 and SW-11
+None yet, the flashing client has no code. SW-01 (OpenCyphal) governs the flashing client and the flashing identifiers; SW-08 and SW-11
 (version record) give the version of an image, and SW-13 the registers that report it.
 
 ## Software requirements

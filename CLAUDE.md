@@ -11,6 +11,12 @@ Produces tagged releases that every other repository pins. Phase 1 scope is the 
 - Branch before the first edit; one branch per session; merge through a PR on the owner's go.
 - The project's goal is learning, not speed. No dates in plans.
 
+## CAN matrix
+
+- `matrix/nexus.yaml` is the only place where a value of the matrix is written (SW-14). Never edit `docs/can-matrix.md` or the header by hand.
+- After a change, run `python3 generator/generate.py --write` and `python3 -m unittest discover -s generator/tests`.
+- A released version never changes: raise `version` with each change after its tag.
+
 ## Requirements
 
 - The requirements on the software elements are in Nexus-Platform (`requirements/components/`). Cite their IDs; do not restate or list them.
