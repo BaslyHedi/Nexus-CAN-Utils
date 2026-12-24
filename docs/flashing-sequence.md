@@ -5,7 +5,7 @@ The update as the Cyphal standard defines it, and what NEXUS adds. The requireme
 
 Checked against the Cyphal Specification v1.0, revision 2025-05-16, section 5.3.9, and the comments of the data types it
 points to: `uavcan.node.ExecuteCommand` 1.3, `uavcan.file.Read` 1.1, `uavcan.file.GetInfo` 0.2, `uavcan.node.Heartbeat` 1.0
-and `uavcan.node.GetInfo` 1.0.
+and `uavcan.register.Access` 1.0.
 
 ```text
 flashing client                                   STM32 node
@@ -22,8 +22,8 @@ flashing client                                   STM32 node
       |<- file.Read "app.bin", last offset -----------|
       |-- fewer than 256 bytes: end of file --------->|  check the CRC, start the application
       |<- Heartbeat, another mode --------------------|  application
-      |-- node.GetInfo ------------------------------>|
-      |<- software version ---------------------------|
+      |-- register.Access nexus.version.application ->|
+      |<- version string -----------------------------|
       |   log the result                              |
 ```
 
@@ -45,12 +45,12 @@ flashing client                                   STM32 node
 
 | Point | Choice |
 |---|---|
-| **Nothing reports that the update succeeded.** The last block only says that the file was read | The client waits for the node to leave SOFTWARE_UPDATE, then compares the version in its node info with the image |
+| **Nothing reports that the update succeeded.** The last block only says that the file was read | The client waits for the node to leave SOFTWARE_UPDATE, then compares its application version register (SW-13) with the version record of the image |
 | No response time-out | 1 s for the software-update request. To confirm on the bench |
 | No time-out for a node that stops reading | 10 s without progress. To confirm on the bench |
 | Which files are served | The image of the running download and no other, under its file name. No path can leave a folder, and a Linux file name always fits the 255 bytes of a path |
 
 ## Limits
 
-- The node info carries the major and minor version only, while the version record of an image (SW-08) also has the bugfix.
-  Two builds that differ in the bugfix alone look the same to the client.
+- The client needs a version record in the image (SW-08). An image without one is rejected before the request.
+- Two builds with the same version string look the same to the client.

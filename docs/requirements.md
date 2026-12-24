@@ -21,7 +21,7 @@ so no element requirement exists to derive from.
 ## Decisions implemented
 
 None yet, there is no code. SW-01 (OpenCyphal) governs the flashing client and the flashing identifiers; SW-08 and SW-11
-(version record) give the version of an image.
+(version record) give the version of an image, and SW-13 the registers that report it.
 
 ## Software requirements
 
@@ -131,7 +131,7 @@ They cover the flashing sequence, from the Cyphal standard: [flashing-sequence.m
 
 ### CAN-SWR-012
 
-**Statement.** When a download starts, the flashing client shall read the image version from the version record of the image.
+**Statement.** When a download starts, the flashing client shall read the version string of the image from the version record of the image.
 
 - Derived-from: Nexus-Physical-02-05-R003
 - Allocated-to: -
@@ -141,30 +141,33 @@ They cover the flashing sequence, from the Cyphal standard: [flashing-sequence.m
 
 ### CAN-SWR-013
 
-**Statement.** When the heartbeat of the node leaves the mode SOFTWARE_UPDATE after the end of the image is served, the flashing client shall request uavcan.node.GetInfo 1.0 from the node.
+**Statement.** When the heartbeat of the node leaves the mode SOFTWARE_UPDATE after the end of the image is served, the flashing client shall read the register nexus.version.application of the node.
 
 - Derived-from: Nexus-Physical-02-05-R003
 - Allocated-to: -
 - Design: docs/flashing-sequence.md
 - Verification: Test T1.1
+- Decisions: SW-13
 
 ### CAN-SWR-014
 
-**Statement.** When the node info reports the major and minor version of the image, the flashing client shall log the download as successful.
+**Statement.** When the application version register holds the version string of the image, the flashing client shall log the download as successful.
 
 - Derived-from: Nexus-Physical-02-05-R003
 - Allocated-to: -
 - Design: docs/flashing-sequence.md
 - Verification: Test tests, T1.1
+- Decisions: SW-13
 
 ### CAN-SWR-015
 
-**Statement.** If the node info reports a major or minor version other than the version of the image, then the flashing client shall log the download as failed with the version received.
+**Statement.** If the application version register holds a string other than the version string of the image, then the flashing client shall log the download as failed with the string received.
 
 - Derived-from: Nexus-Physical-02-05-R003
 - Allocated-to: -
 - Design: docs/flashing-sequence.md
 - Verification: Test tests
+- Decisions: SW-13
 
 ### CAN-SWR-016
 
@@ -174,3 +177,13 @@ They cover the flashing sequence, from the Cyphal standard: [flashing-sequence.m
 - Allocated-to: -
 - Design: docs/flashing-sequence.md
 - Verification: Test tests, T1.1
+
+### CAN-SWR-017
+
+**Statement.** If the image holds no version record, then the flashing client shall reject the download before the software-update request.
+
+- Derived-from: Nexus-Physical-02-05-R003
+- Allocated-to: -
+- Design: docs/flashing-sequence.md
+- Verification: Test tests
+- Decisions: SW-08, SW-11
