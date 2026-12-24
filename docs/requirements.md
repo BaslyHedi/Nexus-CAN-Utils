@@ -10,13 +10,13 @@ software requirements derived from them (SYS-04), one block each, named `CAN-SWR
 - **Check, and what is still to derive**, from a clone of Nexus-Platform:
 
   ```bash
-  python3 tools/check-requirements.py --downstream Nexus-CAN-Utils=<path to this clone>
+  python3 tools/check-requirements.py --downstream Nexus-Common=<path to this clone>
   ```
 
 The owner writes them as the design is made.
 
-**The CAN matrix and its generators have none here.** The matrix is an interface definition, not a software element,
-so no element requirement exists to derive from.
+**The CAN matrix and its generators, the Cyphal stack and the STM32 contract have none here.** They are shared parts, not
+software elements, so no element requirement exists to derive from. The programs that use them derive their own.
 
 ## Decisions implemented
 

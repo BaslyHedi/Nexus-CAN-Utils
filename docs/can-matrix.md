@@ -1,7 +1,7 @@
 <!-- Generated from matrix/nexus.yaml by generator/generate.py: do not edit. -->
 # CAN matrix
 
-Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the decision is SW-14 in Nexus-Platform.
+Version 0.2.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the decision is SW-14 in Nexus-Platform.
 
 ## Bus and heartbeat
 

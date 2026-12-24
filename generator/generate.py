@@ -4,7 +4,7 @@
     python3 generator/generate.py --check           # exits 1 when the matrix is wrong or docs/can-matrix.md is stale
     python3 generator/generate.py --write           # regenerates docs/can-matrix.md
     python3 generator/generate.py --header PATH     # writes the C header, which is not committed
-    python3 generator/generate.py --tag v0.1.0      # exits 1 when the tag is not the version of the matrix
+    python3 generator/generate.py --tag v0.2.0      # exits 1 when the tag is not the version of the matrix
 
 Needs PyYAML.
 """
@@ -237,7 +237,7 @@ def header(m):
             *((f'STATUS_{k.upper()}', f'{v["code"]}U') for k, v in m['status_codes'].items()),
             ('STATUS_FIRST_FAILURE', f'{FIRST_FAILURE}U')]),
     ]
-    lines = ['/* The NEXUS CAN matrix. Generated from matrix/nexus.yaml in Nexus-CAN-Utils: do not edit. */',
+    lines = ['/* The NEXUS CAN matrix. Generated from matrix/nexus.yaml in Nexus-Common: do not edit. */',
              '#ifndef NEXUS_CAN_MATRIX_H', '#define NEXUS_CAN_MATRIX_H', '']
     for title, defines in groups:
         lines.append(f'/* {title} */')
