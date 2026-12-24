@@ -55,6 +55,7 @@ class Validation(unittest.TestCase):
         self.rejects('same node', lambda m: m['messages']['test_state'].update({'to': 'rt'}))
         self.rejects('0 to 6143', lambda m: m['messages']['test_state'].update(id=7000))
         self.rejects('already used by', lambda m: m['messages']['test_state'].update(id=1000))
+        self.rejects('already used in subjects', lambda m: m['subjects']['heartbeat'].update(id=1000))
 
     def test_names_services_and_status_codes(self):
         self.rejects('wrong form', lambda m: m['nodes']['rt'].update(name='Nexus RT'))

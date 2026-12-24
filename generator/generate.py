@@ -161,11 +161,12 @@ def validate(m):
             raise MatrixError(f'{where}: from and to are the same node')
         if key in m['subjects']:
             raise MatrixError(f'{where}: the name is already used in subjects')
+        if message['id'] in [subject['id'] for subject in m['subjects'].values()]:
+            raise MatrixError(f'{where}: id {message["id"]} is already used in subjects')
 
     _entries('registers', m['registers'], ('name', 'description'), 'name')
     for key, register in m['registers'].items():
         _text(f'registers.{key}.name', register['name'], REGISTER)
-
 
     _entries('status_codes', m['status_codes'], ('code', 'description'), 'code')
     for key, status in m['status_codes'].items():

@@ -190,7 +190,7 @@ They cover the flashing sequence, from the Cyphal standard: [flashing-sequence.m
 
 ### CAN-SWR-018
 
-**Statement.** When the heartbeat of the node holds a failure status code of the CAN matrix during a download, the flashing client shall end the download as failed with the name of the status code.
+**Statement.** When the heartbeat of the node holds a failure status code of the CAN matrix after the answer STATUS_SUCCESS, the flashing client shall end the download as failed with the name of the status code.
 
 - Derived-from: Nexus-Physical-02-05-R003
 - Allocated-to: -
