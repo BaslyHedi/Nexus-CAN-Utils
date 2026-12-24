@@ -2,7 +2,7 @@
 
 The NEXUS CAN matrix (Cyphal identifiers and data types), its code generators, and the Cyphal flashing client that serves an application image to the bootloader (SW-01).
 
-Produces tagged releases that every other repository pins. Phase 1 scope is the flashing identifiers only; the application layer is Phase 2.
+Produces tagged releases that every other repository pins. Phase 1 scope is flashing, heartbeat, version and the bus test messages (SW-15); the messages that drive are Phase 2.
 
 ## Conventions
 
@@ -15,6 +15,8 @@ Produces tagged releases that every other repository pins. Phase 1 scope is the 
 
 - `matrix/nexus.yaml` is the only place where a value of the matrix is written (SW-14). Never edit `docs/can-matrix.md` or the header by hand.
 - After a change, run `python3 generator/generate.py --write` and `python3 -m unittest discover -s generator/tests`.
+- The nodes are named RT-ECU (STM32), Linux-ECU (FRDM) and Tester (PC tool), as in the Nexus-Platform glossary.
+- The Cyphal code of the flashing client is written once, for Linux, and runs on the PC now and on the Linux-ECU later: nothing in it may depend on the PC.
 - A released version never changes: raise `version` with each change after its tag.
 
 ## Requirements

@@ -9,17 +9,20 @@ Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 |---|---|
 | Protocol | Cyphal on classic CAN |
 | Bit rate | 500 kbit/s |
+| Bit | 16 time quanta: sync 1, propagation 6, phase 1 7, phase 2 2; jump width 2 |
+| Sample point | 87.5 % |
+| Largest oscillator error | 0.485 % at each node |
+| Priority of a message | 4 |
 | Heartbeat period | 1000 ms |
 | Node offline after | 3000 ms without a heartbeat |
 
 ## Nodes
 
-| Node ID | Name | Description |
-|---|---|---|
-| 10 | `stm32` | STM32 node: bootloader, FBL-Updater and application, one at a time |
-| 20 | `frdm` | FRDM-IMX91S: the heartbeat program |
-| 126 | `flashing_client` | Flashing client |
-| 127 | `bench_tool` | yakut on the bench PC |
+| Node ID | Node | CAN clock | Prescaler | CAN ID of its heartbeat | Description |
+|---|---|---|---|---|---|
+| 10 | RT-ECU | 24 MHz | 3 | `107D550A` | Real-time ECU, the STM32: bootloader, FBL-Updater and application, one at a time |
+| 20 | Linux-ECU | 40 MHz | 5 | `107D5514` | Linux ECU, the FRDM-IMX91S: drives the RT-ECU, and flashes it later |
+| 126 | Tester | - | - | `107D557E` | PC on the diagnostic port: flashing client or diagnostic tool, one at a time |
 
 ## Subjects
 
@@ -33,10 +36,21 @@ Version 0.1.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 |---|---|---|---|
 | 384 | `register_access` | `uavcan.register.Access.1.0` | Read a version register |
 | 385 | `register_list` | `uavcan.register.List.1.0` | List the registers of a node |
-| 405 | `file_get_info` | `uavcan.file.GetInfo.0.2` | Size of the image, asked by the STM32 |
-| 408 | `file_read` | `uavcan.file.Read.1.1` | One block of the image, asked by the STM32 |
+| 405 | `file_get_info` | `uavcan.file.GetInfo.0.2` | Size of the image, asked by the RT-ECU |
+| 408 | `file_read` | `uavcan.file.Read.1.1` | One block of the image, asked by the RT-ECU |
 | 430 | `node_get_info` | `uavcan.node.GetInfo.1.0` | Name and version of a node |
 | 435 | `execute_command` | `uavcan.node.ExecuteCommand.1.3` | Software-update request |
+
+## Messages between the ECUs
+
+| Subject ID | CAN ID | Name | Type | From | To | Period | Content |
+|---|---|---|---|---|---|---|---|
+| 1000 | `1063E814` | `test_readiness_command` | `reg.udral.service.common.Readiness.0.1` | Linux-ECU | RT-ECU | 1000 ms | State asked of the RT-ECU: sleep, standby or engaged |
+| 1001 | `1063E914` | `test_speed_request` | `uavcan.si.unit.velocity.Scalar.1.0` | Linux-ECU | RT-ECU | 100 ms | Vehicle speed in m/s |
+| 1002 | `1063EA14` | `test_steering_request` | `uavcan.si.unit.angle.Scalar.1.0` | Linux-ECU | RT-ECU | 100 ms | Steering angle in rad |
+| 1100 | `10644C0A` | `test_state` | `reg.udral.service.common.Heartbeat.0.1` | RT-ECU | Linux-ECU | 1000 ms | The readiness last received, and the health of the RT-ECU |
+| 1101 | `10644D0A` | `test_speed_echo` | `uavcan.si.unit.velocity.Scalar.1.0` | RT-ECU | Linux-ECU | 100 ms | The speed last received, in m/s |
+| 1102 | `10644E0A` | `test_steering_echo` | `uavcan.si.unit.angle.Scalar.1.0` | RT-ECU | Linux-ECU | 100 ms | The steering angle last received, in rad |
 
 ## Registers
 

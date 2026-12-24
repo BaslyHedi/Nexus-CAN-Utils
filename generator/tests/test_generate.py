@@ -22,39 +22,66 @@ class Validation(unittest.TestCase):
             generate.validate(matrix)
 
     def test_duplicate_ids(self):
-        self.rejects('already used by stm32', lambda m: m['nodes']['frdm'].update(id=10))
+        self.rejects('already used by rt_ecu', lambda m: m['nodes']['linux_ecu'].update(id=10))
         self.rejects('already used by', lambda m: m['services']['file_read'].update(id=405))
 
     def test_ranges(self):
-        self.rejects('0 to 127', lambda m: m['nodes']['stm32'].update(id=128))
+        self.rejects('0 to 127', lambda m: m['nodes']['rt_ecu'].update(id=128))
         self.rejects('0 to 8191', lambda m: m['subjects']['heartbeat'].update(id=8192))
         self.rejects('0 to 511', lambda m: m['services']['file_read'].update(id=512))
-        self.rejects('not an integer', lambda m: m['nodes']['stm32'].update(id=True))
+        self.rejects('not an integer', lambda m: m['nodes']['rt_ecu'].update(id=True))
 
     def test_tool_ids(self):
-        self.rejects('diagnostic tools', lambda m: m['nodes']['stm32'].update(id=126, tool=False) or
-                     m['nodes'].pop('flashing_client'))
-        self.rejects('diagnostic tools', lambda m: m['nodes']['bench_tool'].update(id=30))
+        self.rejects('diagnostic tools', lambda m: m['nodes']['rt_ecu'].update(id=127))
+        self.rejects('diagnostic tools', lambda m: m['nodes']['tester'].update(id=30))
 
     def test_heartbeat_limits(self):
         self.rejects('1 to 1000', lambda m: m['heartbeat'].update(period_ms=1001))
         self.rejects('3000', lambda m: m['heartbeat'].update(offline_timeout_ms=5000))
 
     def test_fields(self):
-        self.rejects('missing id', lambda m: m['nodes']['stm32'].pop('id'))
+        self.rejects('missing id', lambda m: m['nodes']['rt_ecu'].pop('id'))
         self.rejects('unknown rate', lambda m: m['bus'].update(rate=1))
         self.rejects('wrong form', lambda m: m.update(version='0.1'))
         self.rejects('wrong form', lambda m: m['services']['file_read'].update(type='uavcan.file.Read'))
+
+    def test_timing(self):
+        self.rejects('longer than a phase', lambda m: m['bus']['timing'].update(sjw=3))
+        self.rejects('2 to 8', lambda m: m['bus']['timing'].update(phase_seg2=1))
+        self.rejects('no whole prescaler', lambda m: m['nodes']['rt_ecu'].update(can_clock=25000000))
+
+    def test_messages(self):
+        self.rejects('not a node', lambda m: m['messages']['test_state'].update({'to': 'pi5'}))
+        self.rejects('same node', lambda m: m['messages']['test_state'].update({'to': 'rt_ecu'}))
+        self.rejects('0 to 6143', lambda m: m['messages']['test_state'].update(id=7000))
+        self.rejects('already used by', lambda m: m['messages']['test_state'].update(id=1000))
 
     def test_key_written_twice(self):
         with self.assertRaisesRegex(generate.MatrixError, 'written twice'):
             generate.load('version: 0.1.0\nversion: 0.2.0\n')
 
 
+class Values(unittest.TestCase):
+    def setUp(self):
+        self.matrix = generate.load(generate.MATRIX.read_text(encoding='utf-8'))
+
+    def test_can_id_of_the_specification_example(self):
+        # Cyphal Specification v1.0, heartbeat of node 42 at nominal priority.
+        self.assertEqual(generate.message_can_id(self.matrix, 7509, 42), 0x107D552A)
+
+    def test_bit_timing(self):
+        nodes = self.matrix['nodes']
+        self.assertEqual(generate.quanta(self.matrix), 16)
+        self.assertEqual(generate.sample_point(self.matrix), 87.5)
+        self.assertEqual(generate.prescaler(self.matrix, nodes['rt_ecu']), 3)
+        self.assertEqual(generate.prescaler(self.matrix, nodes['linux_ecu']), 5)
+        self.assertAlmostEqual(generate.tolerance(self.matrix), 0.485, places=3)
+
+
 class Header(unittest.TestCase):
     SOURCE = '''#include "nexus_can_matrix.h"
 #include "nexus_can_matrix.h"
-#if NEXUS_CAN_NODE_STM32 != 10 || NEXUS_CAN_SUBJECT_HEARTBEAT != 7509 || NEXUS_CAN_BITRATE != 500000
+#if NEXUS_CAN_NODE_RT_ECU != 10 || NEXUS_CAN_SUBJECT_HEARTBEAT != 7509 || NEXUS_CAN_BITRATE != 500000
 #error "wrong value"
 #endif
 #if NEXUS_CAN_VERSION_MAJOR != PIN_MAJOR

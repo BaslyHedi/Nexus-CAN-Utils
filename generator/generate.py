@@ -22,6 +22,8 @@ TABLE = ROOT / 'docs' / 'can-matrix.md'
 NODE_ID_MAX = 127        # Cyphal/CAN: 7 bits
 SUBJECT_ID_MAX = 8191    # 13 bits
 SERVICE_ID_MAX = 511     # 9 bits
+UNREGULATED_SUBJECT_MAX = 6143
+PRIORITY_MAX = 7
 TOOL_IDS = (126, 127)    # reserved for diagnostic tools
 HEARTBEAT_PERIOD_MAX_MS = 1000
 HEARTBEAT_OFFLINE_MS = 3000
@@ -29,6 +31,7 @@ HEARTBEAT_OFFLINE_MS = 3000
 KEY = re.compile(r'[a-z][a-z0-9_]*')
 VERSION = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
 TYPE = re.compile(r'[A-Za-z_]\w*(\.[A-Za-z_]\w*)+\.\d+\.\d+')
+ALIAS = re.compile(r'[A-Za-z][A-Za-z0-9-]*')
 REGISTER = re.compile(r'[a-z][a-z0-9_]*(\.[a-z0-9_]+)+')
 
 
@@ -86,22 +89,35 @@ def _entries(section, entries, required, unique, optional=()):
 
 
 def validate(m):
-    _fields('matrix', m, ('version', 'bus', 'heartbeat', 'nodes', 'subjects', 'services', 'registers'))
+    _fields('matrix', m, ('version', 'bus', 'heartbeat', 'nodes', 'subjects', 'messages', 'services', 'registers'))
     _text('version', m['version'], VERSION)
 
-    _fields('bus', m['bus'], ('protocol', 'bitrate'))
+    _fields('bus', m['bus'], ('protocol', 'bitrate', 'priority', 'timing'))
     if m['bus']['protocol'] != 'classic-can':
         raise MatrixError('bus.protocol: only classic-can is supported')
     _integer('bus.bitrate', m['bus']['bitrate'], 1, 1_000_000)
+    _integer('bus.priority', m['bus']['priority'], 0, PRIORITY_MAX)
+    timing = m['bus']['timing']
+    _fields('bus.timing', timing, ('prop_seg', 'phase_seg1', 'phase_seg2', 'sjw'))
+    # The narrowest limits of the classic CAN bit: ISO 11898-1 and the FlexCAN of the i.MX 91.
+    for name, low, high in (('prop_seg', 1, 8), ('phase_seg1', 1, 8), ('phase_seg2', 2, 8), ('sjw', 1, 4)):
+        _integer(f'bus.timing.{name}', timing[name], low, high)
+    if timing['sjw'] > min(timing['phase_seg1'], timing['phase_seg2']):
+        raise MatrixError('bus.timing.sjw: longer than a phase segment')
 
     _fields('heartbeat', m['heartbeat'], ('period_ms', 'offline_timeout_ms'))
     _integer('heartbeat.period_ms', m['heartbeat']['period_ms'], 1, HEARTBEAT_PERIOD_MAX_MS)
     _integer('heartbeat.offline_timeout_ms', m['heartbeat']['offline_timeout_ms'],
              HEARTBEAT_OFFLINE_MS, HEARTBEAT_OFFLINE_MS)
 
-    _entries('nodes', m['nodes'], ('id', 'description'), 'id', ('tool',))
+    _entries('nodes', m['nodes'], ('id', 'alias', 'description'), 'id', ('tool', 'can_clock'))
     for key, node in m['nodes'].items():
         _integer(f'nodes.{key}.id', node['id'], 0, NODE_ID_MAX)
+        _text(f'nodes.{key}.alias', node['alias'], ALIAS)
+        if 'can_clock' in node:
+            _integer(f'nodes.{key}.can_clock', node['can_clock'], 1, 200_000_000)
+            if node['can_clock'] % (m['bus']['bitrate'] * quanta(m)):
+                raise MatrixError(f'nodes.{key}.can_clock: no whole prescaler gives the bit rate')
         tool = node.get('tool', False)
         if type(tool) is not bool:
             raise MatrixError(f'nodes.{key}.tool: expected true or false')
@@ -114,9 +130,51 @@ def validate(m):
             _integer(f'{section}.{key}.id', port['id'], 0, high)
             _text(f'{section}.{key}.type', port['type'], TYPE)
 
+    if 'heartbeat' not in m['subjects']:
+        raise MatrixError('subjects: missing heartbeat')
+
+    _entries('messages', m['messages'], ('id', 'type', 'from', 'to', 'period_ms', 'description'), 'id')
+    for key, message in m['messages'].items():
+        where = f'messages.{key}'
+        _integer(f'{where}.id', message['id'], 0, UNREGULATED_SUBJECT_MAX)
+        _integer(f'{where}.period_ms', message['period_ms'], 1, 60_000)
+        _text(f'{where}.type', message['type'], TYPE)
+        for end in ('from', 'to'):
+            if message[end] not in m['nodes']:
+                raise MatrixError(f'{where}.{end}: "{message[end]}" is not a node')
+        if message['from'] == message['to']:
+            raise MatrixError(f'{where}: from and to are the same node')
+        if key in m['subjects']:
+            raise MatrixError(f'{where}: the name is already used in subjects')
+
     _entries('registers', m['registers'], ('name', 'description'), 'name')
     for key, register in m['registers'].items():
         _text(f'registers.{key}.name', register['name'], REGISTER)
+
+
+def quanta(m):
+    timing = m['bus']['timing']
+    return 1 + timing['prop_seg'] + timing['phase_seg1'] + timing['phase_seg2']
+
+
+def prescaler(m, node):
+    return node['can_clock'] // (m['bus']['bitrate'] * quanta(m))
+
+
+def sample_point(m):
+    """In percent of the bit."""
+    return 100 * (quanta(m) - m['bus']['timing']['phase_seg2']) / quanta(m)
+
+
+def tolerance(m):
+    """The largest error of each oscillator, in percent: the two conditions of classic CAN."""
+    t, n = m['bus']['timing'], quanta(m)
+    return 100 * min(min(t['phase_seg1'], t['phase_seg2']) / (2 * (13 * n - t['phase_seg2'])), t['sjw'] / (20 * n))
+
+
+def message_can_id(m, subject, node):
+    """The 29-bit CAN ID of a message: priority, two reserved bits set, subject-ID, source node-ID."""
+    return m['bus']['priority'] << 26 | 0b11 << 21 | subject << 8 | node
 
 
 def load(text):
@@ -134,11 +192,21 @@ def header(m):
         ('Version of the matrix. A consumer compares it with the tag it pins.', [
             ('VERSION_MAJOR', f'{major}U'), ('VERSION_MINOR', f'{minor}U'), ('VERSION_PATCH', f'{patch}U'),
             ('VERSION_STRING', f'"{m["version"]}"')]),
-        ('Bus: classic CAN', [('BITRATE', f'{m["bus"]["bitrate"]}UL')]),
+        ('Bus: classic CAN', [('BITRATE', f'{m["bus"]["bitrate"]}UL'), ('PRIORITY', f'{m["bus"]["priority"]}U')]),
+        ('Bit timing in time quanta. A register may take the value minus 1.', [
+            ('BIT_QUANTA', f'{quanta(m)}U'), *((f'BIT_{k.upper()}', f'{v}U') for k, v in m['bus']['timing'].items())]),
+        ('Clock of the CAN controller that the prescaler is for, in Hz', [
+            define for k, v in m['nodes'].items() if 'can_clock' in v
+            for define in ((f'CLOCK_{k.upper()}', f'{v["can_clock"]}UL'),
+                           (f'PRESCALER_{k.upper()}', f'{prescaler(m, v)}U'))]),
         ('Heartbeat', [('HEARTBEAT_PERIOD_MS', f'{m["heartbeat"]["period_ms"]}U'),
                        ('HEARTBEAT_OFFLINE_TIMEOUT_MS', f'{m["heartbeat"]["offline_timeout_ms"]}U')]),
         ('Node IDs', [(f'NODE_{k.upper()}', f'{v["id"]}U') for k, v in m['nodes'].items()]),
         ('Subject IDs', [(f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['subjects'].items()]),
+        ('Subject IDs of the messages between the ECUs', [
+            (f'SUBJECT_{k.upper()}', f'{v["id"]}U') for k, v in m['messages'].items()]),
+        ('Periods of these messages', [
+            (f'PERIOD_{k.upper()}_MS', f'{v["period_ms"]}U') for k, v in m['messages'].items()]),
         ('Service IDs', [(f'SERVICE_{k.upper()}', f'{v["id"]}U') for k, v in m['services'].items()]),
         ('Register names', [(f'REGISTER_{k.upper()}', f'"{v["name"]}"') for k, v in m['registers'].items()]),
     ]
@@ -157,19 +225,35 @@ def table(m):
         return [f'## {title}', '', '| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head),
                 *('| ' + ' | '.join(row) + ' |' for row in body), '']
 
+    timing = m['bus']['timing']
+    alias = {k: v['alias'] for k, v in m['nodes'].items()}
     lines = ['<!-- Generated from matrix/nexus.yaml by generator/generate.py: do not edit. -->', '# CAN matrix', '',
              f'Version {m["version"]}. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); '
              'the decision is SW-14 in Nexus-Platform.', '']
     lines += rows('Bus and heartbeat', ('Parameter', 'Value'), [
         ('Protocol', 'Cyphal on classic CAN'),
         ('Bit rate', f'{m["bus"]["bitrate"] / 1000:g} kbit/s'),
+        ('Bit', f'{quanta(m)} time quanta: sync 1, propagation {timing["prop_seg"]}, phase 1 {timing["phase_seg1"]}, '
+                f'phase 2 {timing["phase_seg2"]}; jump width {timing["sjw"]}'),
+        ('Sample point', f'{sample_point(m):g} %'),
+        ('Largest oscillator error', f'{tolerance(m):.3f} % at each node'),
+        ('Priority of a message', str(m['bus']['priority'])),
         ('Heartbeat period', f'{m["heartbeat"]["period_ms"]} ms'),
         ('Node offline after', f'{m["heartbeat"]["offline_timeout_ms"]} ms without a heartbeat')])
-    lines += rows('Nodes', ('Node ID', 'Name', 'Description'),
-                  [(str(v['id']), f'`{k}`', v['description']) for k, v in m['nodes'].items()])
+    lines += rows('Nodes', ('Node ID', 'Node', 'CAN clock', 'Prescaler', 'CAN ID of its heartbeat', 'Description'),
+                  [(str(v['id']), v['alias'],
+                    f'{v["can_clock"] / 1e6:g} MHz' if 'can_clock' in v else '-',
+                    str(prescaler(m, v)) if 'can_clock' in v else '-',
+                    f'`{message_can_id(m, m["subjects"]["heartbeat"]["id"], v["id"]):08X}`', v['description'])
+                   for v in m['nodes'].values()])
     for title, section, column in (('Subjects', 'subjects', 'Subject ID'), ('Services', 'services', 'Service ID')):
         lines += rows(title, (column, 'Name', 'Type', 'Description'),
                       [(str(v['id']), f'`{k}`', f'`{v["type"]}`', v['description']) for k, v in m[section].items()])
+    lines += rows('Messages between the ECUs',
+                  ('Subject ID', 'CAN ID', 'Name', 'Type', 'From', 'To', 'Period', 'Content'),
+                  [(str(v['id']), f'`{message_can_id(m, v["id"], m["nodes"][v["from"]]["id"]):08X}`', f'`{k}`',
+                    f'`{v["type"]}`', alias[v['from']], alias[v['to']], f'{v["period_ms"]} ms', v['description'])
+                   for k, v in m['messages'].items()])
     lines += rows('Registers', ('Register', 'Description'),
                   [(f'`{v["name"]}`', v['description']) for v in m['registers'].values()])
     return '\n'.join(lines)
