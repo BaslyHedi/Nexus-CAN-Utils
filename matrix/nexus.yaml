@@ -2,7 +2,7 @@
 # After a change: python3 generator/generate.py --write
 # Phase 1 scope: flashing, heartbeat, version and the bus test messages. The messages that drive come in Phase 2.
 
-version: 0.2.0        # the version of the whole repository, tag v<version> (SW-22)
+version: 0.3.0        # the version of the whole repository, tag v<version> (SW-22)
 
 bus:
   protocol: classic-can
@@ -53,8 +53,8 @@ registers:
   version_bootloader:  {name: nexus.version.bootloader, description: "Version string of the bootloader"}
   version_application: {name: nexus.version.application, description: "Version string of the application"}
 
-# The vendor-specific status code in the heartbeat of the bootloader (SW-16). From 16 on, the update has failed.
-# A failure stays until the next software-update request. Each other program sends 0.
+# The vendor-specific status code in the heartbeat of the bootloader (SW-16). From 16 on, the update or the start of the
+# application has failed. A failure stays until the next software-update request. Each other program sends 0.
 status_codes:
   idle:             {code: 0, description: "Nothing to report"}
   erasing:          {code: 1, description: "Erasing the application region"}
@@ -66,3 +66,4 @@ status_codes:
   flash_error:      {code: 19, description: "An erase or a write of the flash failed"}
   file_error:       {code: 20, description: "The file server answered with an error or an empty file"}
   size_mismatch:    {code: 21, description: "The length received is not the size announced"}
+  start_failed:     {code: 22, description: "The application did not confirm its last starts, the bootloader stays (SW-24)"}

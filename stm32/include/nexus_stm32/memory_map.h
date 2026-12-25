@@ -8,7 +8,7 @@
  * @brief     The memory map of the STM32H533RE: the one place where its values are written.
  *
  * Element:   none, the contract between the bootloader and the application
- * Decisions: SW-09, SW-10, SW-11, SW-12, SW-22
+ * Decisions: SW-09, SW-10, SW-11, SW-12, SW-22, SW-24
  *
  * Read by the C and C++ code of the FBL and of the application, and by the C preprocessor that
  * makes memory_map.ld. So the values are plain hexadecimal: no C suffix, which ld rejects, and no
@@ -58,10 +58,13 @@
 #define NEXUS_SRAM_LENGTH 0x00020000
 #define NEXUS_SRAM_ALL_LENGTH 0x00044000
 
-/* Backup SRAM: kept over a system reset. The hand-off record is at its start (hand_off.h). */
+/* Backup SRAM: kept over a system reset. The hand-off record is at its start (hand_off.h),
+ * the start record right after its region (start_record.h). */
 #define NEXUS_BKPSRAM_ORIGIN 0x40036400
 #define NEXUS_BKPSRAM_LENGTH 0x800
 #define NEXUS_HANDOFF_ORIGIN 0x40036400
 #define NEXUS_HANDOFF_LENGTH 0x200
+#define NEXUS_START_RECORD_ORIGIN 0x40036600
+#define NEXUS_START_RECORD_LENGTH 0xC
 
 #endif

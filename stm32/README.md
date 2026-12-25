@@ -4,9 +4,10 @@ What the bootloader and the application on the STM32H533 have to agree on (SW-22
 
 | File | Holds |
 |---|---|
-| `include/nexus_stm32/memory_map.h` | the flash and SRAM regions, the version slot, the hand-off region (SW-09, SW-10) |
+| `include/nexus_stm32/memory_map.h` | the flash and SRAM regions, the version slot, the regions of the two records in the backup SRAM (SW-09, SW-10, SW-24) |
 | `include/nexus_stm32/image_record.h` | the offsets in the version record (SW-08, SW-17) |
 | `include/nexus_stm32/hand_off.h` | the hand-off record (SW-18) |
+| `include/nexus_stm32/start_record.h` | the start record: the starts that the application has not confirmed (SW-24) |
 | `reference/nexus_stm32_reference/hand_off.h` | two hand-off records byte by byte, for tests only |
 | `tools/stamp_image.py` | writes the length and the CRC into an application image |
 | `tests/` | the tests of the tool and of the reference records |

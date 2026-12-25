@@ -1,7 +1,7 @@
 <!-- Generated from matrix/nexus.yaml by generator/generate.py: do not edit. -->
 # CAN matrix
 
-Version 0.2.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the decision is SW-14 in Nexus-Platform.
+Version 0.3.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the decision is SW-14 in Nexus-Platform.
 
 ## Bus and heartbeat
 
@@ -74,3 +74,4 @@ Version 0.2.0. The source is [`matrix/nexus.yaml`](../matrix/nexus.yaml); the de
 | 19 | `flash_error` | yes | An erase or a write of the flash failed |
 | 20 | `file_error` | yes | The file server answered with an error or an empty file |
 | 21 | `size_mismatch` | yes | The length received is not the size announced |
+| 22 | `start_failed` | yes | The application did not confirm its last starts, the bootloader stays (SW-24) |
