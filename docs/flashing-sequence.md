@@ -56,3 +56,5 @@ flashing client                                   RT-Node
 
 - The client needs a version record in the image (SW-08). An image without one is rejected before the request.
 - Two builds with the same version string look the same to the client.
+- The client logs the success as soon as the version matches. An application that crashes after that shows later, as the status
+  code `start_failed` in the heartbeat of the bootloader (SW-24).
